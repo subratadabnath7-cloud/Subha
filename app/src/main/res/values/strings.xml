@@ -1,0 +1,17 @@
+<resources>
+    <string name="app_name">Jarvis AI</string>
+    <string name="stock_alert_channel_name">Stock Price Alerts</string>
+    <string name="stock_alert_channel_description">Real-time notifications when tracked stock prices cross your configured thresholds.</string>
+    <string name="battery_alert_channel_name">Low Battery Alerts</string>
+    <string name="battery_alert_channel_description">High-priority notifications when phone battery drops below 20%.</string>
+    <string name="contacts_permission_title">Contacts Access Required</string>
+    <string name="contacts_permission_rationale">Allow Jarvis to read your contacts so you can call or message people by name.</string>
+    <string name="contacts_permission_grant">Grant Contacts Access</string>
+    <string name="contacts_permission_granted_status">Contacts Linked</string>
+    <string name="biometric_hud_title">Unlock JARVIS HUD</string>
+    <string name="biometric_hud_subtitle">Verify fingerprint, face, or device credential to access HUD telemetry</string>
+    <string name="biometric_vault_title">Sensitive Data Vault</string>
+    <string name="biometric_vault_subtitle">Authenticate to unlock Neural Memories, Chats, and Voice History</string>
+    <string name="biometric_settings_title">Verify Security Settings</string>
+    <string name="biometric_settings_subtitle">Confirm your identity to update JARVIS biometric lock preferences</string>
+</resources>

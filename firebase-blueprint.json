@@ -1,0 +1,398 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User profile with language and Vivo control preferences",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated user UID"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name"
+        },
+        "email": {
+          "type": "string",
+          "description": "User email address"
+        },
+        "preferredLanguage": {
+          "type": "string",
+          "description": "Selected assistant language (en, hi, bn)",
+          "enum": ["en", "hi", "bn"]
+        },
+        "vivoControlEnabled": {
+          "type": "boolean",
+          "description": "Whether device controls are enabled for Vivo/Android"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp via serverTimestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update timestamp via serverTimestamp"
+        }
+      },
+      "required": ["userId", "displayName", "email", "preferredLanguage", "vivoControlEnabled", "createdAt", "updatedAt"]
+    },
+    "JarvisMemory": {
+      "title": "JarvisMemory",
+      "description": "Long-term remembered facts, preferences, or personal notes stored by Jarvis",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique memory identifier"
+        },
+        "userId": {
+          "type": "string",
+          "description": "User UID who owns this memory"
+        },
+        "key": {
+          "type": "string",
+          "description": "Subject or key tag of the remembered fact"
+        },
+        "fact": {
+          "type": "string",
+          "description": "Detailed fact or preference remembered by Jarvis"
+        },
+        "category": {
+          "type": "string",
+          "description": "Category such as preference, identity, hobby, reminder, task"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Update timestamp"
+        }
+      },
+      "required": ["userId", "key", "fact", "category", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Chat log item between user and Jarvis assistant",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Message ID"
+        },
+        "userId": {
+          "type": "string",
+          "description": "User UID"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["user", "jarvis"],
+          "description": "Speaker role"
+        },
+        "content": {
+          "type": "string",
+          "description": "Message transcript or response text"
+        },
+        "language": {
+          "type": "string",
+          "description": "Language code (en, hi, bn)"
+        },
+        "commandType": {
+          "type": "string",
+          "description": "Type of command executed: chat, device_control, web_search"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp"
+        }
+      },
+      "required": ["userId", "role", "content", "language", "commandType", "createdAt"]
+    },
+    "FirestoreDailyGoal": {
+      "title": "FirestoreDailyGoal",
+      "description": "Persistent daily goal tracked in the JARVIS HUD Task Dashboard",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Goal document ID"
+        },
+        "userId": {
+          "type": "string",
+          "description": "Owner user UID"
+        },
+        "title": {
+          "type": "string",
+          "description": "Daily goal description"
+        },
+        "category": {
+          "type": "string",
+          "description": "Goal category such as Productivity, Health, System, Market"
+        },
+        "isCompleted": {
+          "type": "boolean",
+          "description": "Whether the goal is completed"
+        },
+        "dateString": {
+          "type": "string",
+          "description": "ISO date yyyy-MM-dd"
+        },
+        "priority": {
+          "type": "string",
+          "enum": ["low", "medium", "high"],
+          "description": "Goal priority level"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp via serverTimestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update timestamp via serverTimestamp"
+        }
+      },
+      "required": ["userId", "title", "category", "isCompleted", "dateString", "priority", "createdAt", "updatedAt"]
+    },
+    "FirestoreReminder": {
+      "title": "FirestoreReminder",
+      "description": "Persistent upcoming reminder tracked in the JARVIS HUD Task Dashboard",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Reminder document ID"
+        },
+        "userId": {
+          "type": "string",
+          "description": "Owner user UID"
+        },
+        "title": {
+          "type": "string",
+          "description": "Reminder title"
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional reminder details or voice context"
+        },
+        "dueAtMillis": {
+          "type": "integer",
+          "description": "Target epoch timestamp in milliseconds"
+        },
+        "category": {
+          "type": "string",
+          "description": "Reminder category"
+        },
+        "isCompleted": {
+          "type": "boolean",
+          "description": "Whether the reminder has been completed/dismissed"
+        },
+        "priority": {
+          "type": "string",
+          "enum": ["low", "medium", "high"],
+          "description": "Reminder priority level"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp via serverTimestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update timestamp via serverTimestamp"
+        }
+      },
+      "required": ["userId", "title", "notes", "dueAtMillis", "category", "isCompleted", "priority", "createdAt", "updatedAt"]
+    },
+    "FirestoreVoiceInteraction": {
+      "title": "FirestoreVoiceInteraction",
+      "description": "Paired transcript of a user voice/text command and Jarvis's response stored for the HUD Voice Interaction History tab",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Voice interaction document ID"
+        },
+        "userId": {
+          "type": "string",
+          "description": "Owner user UID"
+        },
+        "commandTranscript": {
+          "type": "string",
+          "description": "Spoken or typed command transcript issued by the user"
+        },
+        "jarvisResponse": {
+          "type": "string",
+          "description": "Jarvis assistant response text"
+        },
+        "language": {
+          "type": "string",
+          "enum": ["en", "hi", "bn"],
+          "description": "Language code (en, hi, bn)"
+        },
+        "actionCategory": {
+          "type": "string",
+          "description": "Action category such as chat, device_control, contact_call, goal, reminder, stock_analysis"
+        },
+        "isPinned": {
+          "type": "boolean",
+          "description": "Whether this transcript is pinned for quick access"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp via serverTimestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update timestamp via serverTimestamp"
+        }
+      },
+      "required": ["userId", "commandTranscript", "jarvisResponse", "language", "actionCategory", "isPinned", "createdAt", "updatedAt"]
+    },
+    "FirestoreSmartDevice": {
+      "title": "FirestoreSmartDevice",
+      "description": "Smart home appliance (light, thermostat, smart lock) controlled via MQTT or smart home bridge",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Smart device document ID"
+        },
+        "userId": {
+          "type": "string",
+          "description": "Owner user UID"
+        },
+        "name": {
+          "type": "string",
+          "description": "Friendly appliance name such as Living Room Light"
+        },
+        "room": {
+          "type": "string",
+          "description": "Room name such as Bedroom, Kitchen, Living Room"
+        },
+        "deviceType": {
+          "type": "string",
+          "enum": ["LIGHT", "THERMOSTAT", "SMART_LOCK"],
+          "description": "Appliance category"
+        },
+        "protocol": {
+          "type": "string",
+          "enum": ["MQTT", "GOOGLE_HOME"],
+          "description": "Transport protocol"
+        },
+        "commandTopic": {
+          "type": "string",
+          "description": "MQTT topic used to publish device commands"
+        },
+        "stateTopic": {
+          "type": "string",
+          "description": "MQTT topic subscribed to for state telemetry"
+        },
+        "payloadFormat": {
+          "type": "string",
+          "enum": ["JSON", "RAW"],
+          "description": "Command payload serialization format"
+        },
+        "powerOn": {
+          "type": "boolean",
+          "description": "Power state for lights and appliances"
+        },
+        "brightnessPercent": {
+          "type": "integer",
+          "description": "Dimmer brightness 0..100"
+        },
+        "targetTempC": {
+          "type": "number",
+          "description": "Thermostat target setpoint in Celsius"
+        },
+        "currentTempC": {
+          "type": "number",
+          "description": "Thermostat ambient temperature in Celsius"
+        },
+        "thermostatMode": {
+          "type": "string",
+          "enum": ["COOL", "HEAT", "AUTO", "OFF"],
+          "description": "Thermostat operating mode"
+        },
+        "locked": {
+          "type": "boolean",
+          "description": "Smart lock engagement state"
+        },
+        "online": {
+          "type": "boolean",
+          "description": "Device reachability state"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp via serverTimestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update timestamp via serverTimestamp"
+        }
+      },
+      "required": [
+        "userId",
+        "name",
+        "room",
+        "deviceType",
+        "protocol",
+        "commandTopic",
+        "stateTopic",
+        "payloadFormat",
+        "powerOn",
+        "brightnessPercent",
+        "targetTempC",
+        "currentTempC",
+        "thermostatMode",
+        "locked",
+        "online",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "User account document"
+    },
+    "/users/{userId}/memories/{memoryId}": {
+      "schema": "JarvisMemory",
+      "description": "Subcollection of long-term memory entries for the user"
+    },
+    "/users/{userId}/chat_messages/{messageId}": {
+      "schema": "ChatMessage",
+      "description": "Subcollection of conversational turns and voice exchanges"
+    },
+    "/users/{userId}/daily_goals/{goalId}": {
+      "schema": "FirestoreDailyGoal",
+      "description": "Subcollection of persistent daily goals synced to the HUD Task Dashboard"
+    },
+    "/users/{userId}/reminders/{reminderId}": {
+      "schema": "FirestoreReminder",
+      "description": "Subcollection of persistent upcoming reminders synced to the HUD Task Dashboard"
+    },
+    "/users/{userId}/voice_interactions/{interactionId}": {
+      "schema": "FirestoreVoiceInteraction",
+      "description": "Subcollection of persisted voice command transcripts and Jarvis responses for the HUD Voice Interaction History tab"
+    },
+    "/users/{userId}/smart_devices/{deviceId}": {
+      "schema": "FirestoreSmartDevice",
+      "description": "Subcollection of user-configured smart home appliances controlled via MQTT"
+    }
+  }
+}

@@ -1,0 +1,293 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: default-deny all paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Helper Functions
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    // Entity Validation Helpers
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() > 0 && data.displayName.size() <= 100 &&
+             data.email is string && data.email.size() <= 200 &&
+             data.preferredLanguage in ['en', 'hi', 'bn'] &&
+             data.vivoControlEnabled is bool;
+    }
+
+    function isValidJarvisMemory(data) {
+      return data.userId is string && data.userId.size() <= 128 &&
+             data.key is string && data.key.size() > 0 && data.key.size() <= 100 &&
+             data.fact is string && data.fact.size() > 0 && data.fact.size() <= 2000 &&
+             data.category is string && data.category.size() > 0 && data.category.size() <= 100;
+    }
+
+    function isValidChatMessage(data) {
+      return data.userId is string && data.userId.size() <= 128 &&
+             data.role in ['user', 'jarvis'] &&
+             data.content is string && data.content.size() > 0 && data.content.size() <= 10000 &&
+             data.language is string && data.language.size() <= 20 &&
+             data.commandType is string && data.commandType.size() <= 50;
+    }
+
+    function isValidDailyGoal(data) {
+      return data.userId is string && data.userId.size() > 0 && data.userId.size() <= 128 &&
+             data.title is string && data.title.size() > 0 && data.title.size() <= 200 &&
+             data.category is string && data.category.size() > 0 && data.category.size() <= 60 &&
+             data.isCompleted is bool &&
+             data.dateString is string && data.dateString.size() == 10 &&
+             data.priority in ['low', 'medium', 'high'];
+    }
+
+    function isValidReminder(data) {
+      return data.userId is string && data.userId.size() > 0 && data.userId.size() <= 128 &&
+             data.title is string && data.title.size() > 0 && data.title.size() <= 200 &&
+             data.notes is string && data.notes.size() <= 1000 &&
+             data.dueAtMillis is int && data.dueAtMillis >= 0 &&
+             data.category is string && data.category.size() > 0 && data.category.size() <= 60 &&
+             data.isCompleted is bool &&
+             data.priority in ['low', 'medium', 'high'];
+    }
+
+    function isValidVoiceInteraction(data) {
+      return data.userId is string && data.userId.size() > 0 && data.userId.size() <= 128 &&
+             data.commandTranscript is string && data.commandTranscript.size() > 0 && data.commandTranscript.size() <= 2000 &&
+             data.jarvisResponse is string && data.jarvisResponse.size() > 0 && data.jarvisResponse.size() <= 10000 &&
+             data.language in ['en', 'hi', 'bn'] &&
+             data.actionCategory is string && data.actionCategory.size() > 0 && data.actionCategory.size() <= 50 &&
+             data.isPinned is bool;
+    }
+
+    function isValidSmartDevice(data) {
+      return data.userId is string && data.userId.size() > 0 && data.userId.size() <= 128 &&
+             data.name is string && data.name.size() > 0 && data.name.size() <= 80 &&
+             data.room is string && data.room.size() > 0 && data.room.size() <= 60 &&
+             data.deviceType in ['LIGHT', 'THERMOSTAT', 'SMART_LOCK'] &&
+             data.protocol in ['MQTT', 'GOOGLE_HOME'] &&
+             data.commandTopic is string && data.commandTopic.size() > 0 && data.commandTopic.size() <= 200 &&
+             data.stateTopic is string && data.stateTopic.size() <= 200 &&
+             data.payloadFormat in ['JSON', 'RAW'] &&
+             data.powerOn is bool &&
+             data.brightnessPercent is int && data.brightnessPercent >= 0 && data.brightnessPercent <= 100 &&
+             data.targetTempC is number && data.targetTempC >= 10 && data.targetTempC <= 38 &&
+             data.currentTempC is number && data.currentTempC >= -20 && data.currentTempC <= 60 &&
+             data.thermostatMode in ['COOL', 'HEAT', 'AUTO', 'OFF'] &&
+             data.locked is bool &&
+             data.online is bool;
+    }
+
+    // User Profile Document
+    match /users/{userId} {
+      allow get: if isSignedIn() && request.auth.uid == userId && isValidId(userId);
+      allow list: if isSignedIn() && request.auth.uid == userId;
+
+      allow create: if isSignedIn() &&
+                       request.auth.uid == userId &&
+                       isValidId(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'email', 'preferredLanguage', 'vivoControlEnabled', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'preferredLanguage', 'vivoControlEnabled', 'createdAt', 'updatedAt']) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isSignedIn() &&
+                       request.auth.uid == userId &&
+                       isValidId(userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'preferredLanguage', 'vivoControlEnabled', 'updatedAt']) &&
+                       isValidUserProfile(incoming());
+
+      allow delete: if isSignedIn() && request.auth.uid == userId && isValidId(userId);
+
+      // Long-term Memories Subcollection
+      match /memories/{memoryId} {
+        allow get: if isSignedIn() && request.auth.uid == userId && isValidId(memoryId);
+        allow list: if isSignedIn() && request.auth.uid == userId;
+
+        allow create: if isSignedIn() &&
+                         request.auth.uid == userId &&
+                         isValidId(memoryId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'key', 'fact', 'category', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['id', 'userId', 'key', 'fact', 'category', 'createdAt', 'updatedAt']) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         isValidJarvisMemory(incoming());
+
+        allow update: if isSignedIn() &&
+                         request.auth.uid == userId &&
+                         isValidId(memoryId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['key', 'fact', 'category', 'updatedAt']) &&
+                         isValidJarvisMemory(incoming());
+
+        allow delete: if isSignedIn() && request.auth.uid == userId && isValidId(memoryId);
+      }
+
+      // Chat Messages Subcollection
+      match /chat_messages/{messageId} {
+        allow get: if isSignedIn() && request.auth.uid == userId && isValidId(messageId);
+        allow list: if isSignedIn() && request.auth.uid == userId;
+
+        allow create: if isSignedIn() &&
+                         request.auth.uid == userId &&
+                         isValidId(messageId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'role', 'content', 'language', 'commandType', 'createdAt']) &&
+                         incoming().keys().hasOnly(['id', 'userId', 'role', 'content', 'language', 'commandType', 'createdAt']) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         isValidChatMessage(incoming());
+
+        allow update: if false; // Messages are immutable transcripts
+
+        allow delete: if isSignedIn() && request.auth.uid == userId && isValidId(messageId);
+      }
+
+      // Daily Goals Subcollection (Task Dashboard)
+      match /daily_goals/{goalId} {
+        allow get: if isSignedIn() && request.auth.uid == userId && isValidId(goalId);
+        allow list: if isSignedIn() && request.auth.uid == userId;
+
+        allow create: if isSignedIn() &&
+                         request.auth.uid == userId &&
+                         isValidId(goalId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'title', 'category', 'isCompleted', 'dateString', 'priority', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['id', 'userId', 'title', 'category', 'isCompleted', 'dateString', 'priority', 'createdAt', 'updatedAt']) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         isValidDailyGoal(incoming());
+
+        allow update: if isSignedIn() &&
+                         request.auth.uid == userId &&
+                         isValidId(goalId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'isCompleted', 'dateString', 'priority', 'updatedAt']) &&
+                         isValidDailyGoal(incoming());
+
+        allow delete: if isSignedIn() && request.auth.uid == userId && isValidId(goalId);
+      }
+
+      // Upcoming Reminders Subcollection (Task Dashboard)
+      match /reminders/{reminderId} {
+        allow get: if isSignedIn() && request.auth.uid == userId && isValidId(reminderId);
+        allow list: if isSignedIn() && request.auth.uid == userId;
+
+        allow create: if isSignedIn() &&
+                         request.auth.uid == userId &&
+                         isValidId(reminderId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'title', 'notes', 'dueAtMillis', 'category', 'isCompleted', 'priority', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['id', 'userId', 'title', 'notes', 'dueAtMillis', 'category', 'isCompleted', 'priority', 'createdAt', 'updatedAt']) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         isValidReminder(incoming());
+
+        allow update: if isSignedIn() &&
+                         request.auth.uid == userId &&
+                         isValidId(reminderId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'notes', 'dueAtMillis', 'category', 'isCompleted', 'priority', 'updatedAt']) &&
+                         isValidReminder(incoming());
+
+        allow delete: if isSignedIn() && request.auth.uid == userId && isValidId(reminderId);
+      }
+
+      // Voice Interaction History Subcollection
+      match /voice_interactions/{interactionId} {
+        allow get: if isSignedIn() && request.auth.uid == userId && isValidId(interactionId);
+        allow list: if isSignedIn() && request.auth.uid == userId;
+
+        allow create: if isSignedIn() &&
+                         request.auth.uid == userId &&
+                         isValidId(interactionId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'commandTranscript', 'jarvisResponse', 'language', 'actionCategory', 'isPinned', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['id', 'userId', 'commandTranscript', 'jarvisResponse', 'language', 'actionCategory', 'isPinned', 'createdAt', 'updatedAt']) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         isValidVoiceInteraction(incoming());
+
+        allow update: if isSignedIn() &&
+                         request.auth.uid == userId &&
+                         isValidId(interactionId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['isPinned', 'updatedAt']) &&
+                         isValidVoiceInteraction(incoming());
+
+        allow delete: if isSignedIn() && request.auth.uid == userId && isValidId(interactionId);
+      }
+
+      // Smart Home Appliances Subcollection
+      match /smart_devices/{deviceId} {
+        allow get: if isSignedIn() && request.auth.uid == userId && isValidId(deviceId);
+        allow list: if isSignedIn() && request.auth.uid == userId;
+
+        allow create: if isSignedIn() &&
+                         request.auth.uid == userId &&
+                         isValidId(deviceId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'userId', 'name', 'room', 'deviceType', 'protocol',
+                           'commandTopic', 'stateTopic', 'payloadFormat',
+                           'powerOn', 'brightnessPercent', 'targetTempC', 'currentTempC',
+                           'thermostatMode', 'locked', 'online', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'id', 'userId', 'name', 'room', 'deviceType', 'protocol',
+                           'commandTopic', 'stateTopic', 'payloadFormat',
+                           'powerOn', 'brightnessPercent', 'targetTempC', 'currentTempC',
+                           'thermostatMode', 'locked', 'online', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         isValidSmartDevice(incoming());
+
+        allow update: if isSignedIn() &&
+                         request.auth.uid == userId &&
+                         isValidId(deviceId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'name', 'room', 'deviceType', 'protocol',
+                           'commandTopic', 'stateTopic', 'payloadFormat',
+                           'powerOn', 'brightnessPercent', 'targetTempC', 'currentTempC',
+                           'thermostatMode', 'locked', 'online', 'updatedAt'
+                         ]) &&
+                         isValidSmartDevice(incoming());
+
+        allow delete: if isSignedIn() && request.auth.uid == userId && isValidId(deviceId);
+      }
+    }
+  }
+}
